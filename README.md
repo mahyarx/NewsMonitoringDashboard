@@ -87,16 +87,16 @@ The app checks relevance locally first and only translates relevant items.
 | `TRANSLATION_PROVIDER` | `ollama`, `openai` (needs `ENABLE_OPENAI_TRANSLATION=true`), `google` |
 | `LLM_PROVIDER` | `ollama`, `openai` |
 
-### Using a different Ollama model
-Any Ollama model works. Pull it and point `.env` at it:
+### Ollama model
+The recommended model is `translategemma:12b`, which gives good translation quality. Pull it and point `.env` at it:
 
 ```bash
-ollama pull mistral:7b
+ollama pull translategemma:12b
 ```
 
 ```env
 OLLAMA_URL=http://localhost:11434
-OLLAMA_MODEL=mistral:7b
+OLLAMA_MODEL=translategemma:12b
 ```
 
 ### Security note
