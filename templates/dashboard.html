@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Iran / Ukraine Media Monitor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=4.8">
+  {# Legacy UA compatibility: visible in Network, but UA no longer processes new data. #}
+  {% if google_analytics_ua_id %}
+  <script>
+    (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+    (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+    m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+    })(window,document,'script','https://www.google-analytics.com/analytics.js','ga');
+    ga('create','{{ google_analytics_ua_id }}','auto');
+    ga('send','pageview');
+  </script>
+  {% endif %}
+  {# GA4: this is the tracker that can populate current Google Analytics reports. #}
+  {% if google_analytics_ga4_id %}
+  <script async src="https://www.googletagmanager.com/gtag/js?id={{ google_analytics_ga4_id }}"></script>
+  <script>
+    window.dataLayer=window.dataLayer||[];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js',new Date());
+    gtag('config','{{ google_analytics_ga4_id }}',{send_page_view:true});
+  </script>
+  {% endif %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+</head>
+<body class="wallboard">
+  <div class="situation-frame" id="situationFrame"></div>
+  <div class="topbar">
+    <div class="topbar-brand"><div class="eyebrow">Embassy Information Screen</div><h1>Iran / Ukraine Media Monitor</h1></div><div class="weather-fa weather-center" id="kyivWeather" dir="rtl"><span class="weather-icon">◌</span><span>آب‌وهوای کی‌یف: در حال دریافت…</span></div>
+    <div class="topbar-right">
+      <div class="flag-mark"><img src="/static/flag.png" alt="flag"></div>
+      <div class="status-card"><div id="clock"></div><div>Sources: {{ sources_count }}</div></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel feed-panel">
+      <div class="panel-title">Latest Relevant News</div>
+      <div class="scroll-area" id="newsFeed">
+        {% for item in items %}
+        <article class="news-card">
+          <div class="meta">{{ item.source_name }} • {{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+          <a class="headline" href="{{ item.url }}" target="_blank" rel="noopener">{{ item.original_title }}</a>
+          <div class="persian-title">{{ item.translated_title or '' }}</div>
+          <div class="summary-fa">{{ item.translated_summary or '' }}</div>
+        </article>
+        {% endfor %}
+        {% if not items %}<div class="empty-state">No relevant items yet. Add keyword groups and run the collector from Admin.</div>{% endif %}
+      </div>
+      <div class="left-alert-wrap">
+        <div class="panel-subtitle">Ukraine Air Alerts</div>
+        <div class="alert-box">
+          <iframe id="ukraineAlertMapFrame" class="ukraine-alert-frame" src="https://map.ukrainealarm.com/onlymap" title="Official Ukraine air raid alert map" loading="eager" referrerpolicy="no-referrer"></iframe>
+          <div class="alert-legend"><span><i class="dot green"></i>Normal</span><span><i class="dot yellow"></i>Partial / warning</span><span><i class="dot red"></i>Air raid</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel center-panel">
+      <div class="panel-title">Featured & Analysis</div>
+      <div class="featured" id="featuredBlock">
+        {% if featured_items %}
+          <img class="featured-image" id="featuredImage" src="{{ featured_items[0].image_url }}" alt="news image">
+          <div class="featured-text">
+            <div class="meta" id="featuredSource">{{ featured_items[0].source_name }}</div>
+            <a class="headline big" id="featuredHeadline" href="{{ featured_items[0].url }}" target="_blank" rel="noopener">{{ featured_items[0].original_title }}</a>
+            <div class="persian-title big" id="featuredPersianTitle">{{ featured_items[0].translated_title }}</div>
+            <div class="summary-fa" id="featuredSummary">{{ featured_items[0].translated_summary }}</div>
+          </div>
+        {% else %}
+          <div class="image-placeholder">No image yet</div>
+          <div class="summary-fa">هنوز خبر دارای تصویر ثبت نشده است.</div>
+        {% endif %}
+      </div>
+
+      <div class="analysis-box">
+        <div class="analysis-title">AI Outlook</div>
+        <div class="analysis-fa analysis-scroll" id="analysisScroll">{{ analysis.body_fa if analysis else 'تحلیل هنوز تولید نشده است. Role را در پنل مدیریت تنظیم کنید و Refresh analysis را اجرا کنید.' }}</div>
+      </div>
+
+      <div class="kyiv-threat-box">
+        <div class="analysis-title">تهدیدهای کی‌یف</div>
+        <div id="kyivThreats" class="threat-counts threat-scroll" dir="rtl">در حال دریافت اطلاعات تهدیدهای کی‌یف…</div>
+      </div>
+    </section>
+
+    <section class="panel side-panel">
+      <div class="panel-title">Market Snapshot</div>
+      <div class="mini-grid">
+        <div class="mini-card market-card">
+          <div class="mini-label">USD / UAH</div>
+          <div class="rate-row"><span>NBU / Bank</span><strong id="usd-bank">{{ '%.3f'|format(bank['USD/UAH']) if bank['USD/UAH'] else '-' }}</strong></div>
+          <div class="rate-row"><span>Cash Market Buy</span><strong id="usd-buy">{{ market['USD']['buy'] if market['USD']['buy'] else '-' }}</strong></div>
+          <div class="rate-row"><span>Cash Market Sell</span><strong id="usd-sell">{{ market['USD']['sell'] if market['USD']['sell'] else '-' }}</strong></div>
+        </div>
+        <div class="mini-card market-card">
+          <div class="mini-label">EUR / UAH</div>
+          <div class="rate-row"><span>NBU / Bank</span><strong id="eur-bank">{{ '%.3f'|format(bank['EUR/UAH']) if bank['EUR/UAH'] else '-' }}</strong></div>
+          <div class="rate-row"><span>Cash Market Buy</span><strong id="eur-buy">{{ market['EUR']['buy'] if market['EUR']['buy'] else '-' }}</strong></div>
+          <div class="rate-row"><span>Cash Market Sell</span><strong id="eur-sell">{{ market['EUR']['sell'] if market['EUR']['sell'] else '-' }}</strong></div>
+        </div>
+        <div class="mini-card">
+          <div class="mini-label">UPG A-95</div>
+          <div class="mini-value"><span id="fuel-a95">{{ fuel if fuel else '-' }}</span> <small>UAH/L</small></div>
+        </div>
+      </div>
+
+      <div class="panel-subtitle">Featured Slides</div>
+      <div class="thumb-list">
+        {% for item in featured_items[:12] %}<img src="{{ item.image_url }}" data-slide-index="{{ loop.index0 }}" class="thumb" alt="thumb">{% endfor %}
+      </div>
+
+      <div class="panel-subtitle">System</div>
+      <div class="system-list">
+        <a class="admin-link" href="/admin">Open admin panel</a>
+        <div>Auto-refresh every 5 minutes</div>
+        <div>Semantic keyword-family routing enabled</div>
+        <div>Telegram destinations are configured per keyword group</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="ticker"><div class="ticker-track" id="tickerTrack">
+    {% for item in items[:20] %}<span>• {{ item.translated_title or item.original_title }}</span>{% endfor %}
+    {% if not items %}<span>• No translated headlines yet</span>{% endif %}
+  </div></div>
+
+  <script>window.__FEATURED_ITEMS__ = {{ featured_items|tojson }};</script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/app.js?v=4.16"></script>
+  <script src="/static/tracker.js?v=4.4"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Secrets
+.env
+*.session
+*.session-journal
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Data
+data/*.db
+data/*.db-*
+*.sqlite3

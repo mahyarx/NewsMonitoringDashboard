@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin - News Monitor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="admin-body">
+  <div class="admin-wrap">
+    <div class="admin-header">
+      <div>
+        <div class="eyebrow">Administration</div>
+        <h1>News Monitor Settings</h1>
+      </div>
+      <div class="admin-actions">
+        <a class="admin-link" href="/">Back to dashboard</a>
+        <form action="/api/run-now" method="post"><button class="btn" type="submit">Run now</button></form>
+        <form action="/api/analysis/refresh" method="post"><button class="btn secondary" type="submit">Refresh analysis</button></form>
+      </div>
+    </div>
+
+    <div class="admin-stack">
+      <section class="panel" id="routing">
+        <div class="panel-title">Keyword Families & Telegram Routing</div>
+        <p class="admin-help">Each list is a separate semantic topic family and can post to its own Telegram channel. AI treats keywords as concepts, so a country keyword can also match its cities, politicians, institutions, demonyms and closely related entities.</p>
+        <div class="routing-layout">
+          <form class="source-form routing-create" action="/api/keyword-groups/form" method="post">
+            <h3>Add keyword group</h3>
+            <label>Group name<input type="text" name="name" required placeholder="Ukraine News"></label>
+            <label>Keywords<textarea name="keywords_text" rows="5" required placeholder="Ukraine, Ukrainian, Ukraine war, Zelenskyy"></textarea></label>
+            <label>Semantic context<textarea name="semantic_context" rows="4" placeholder="Ukraine politics, war, security, government, cities and officials..."></textarea></label>
+            <label>Telegram channel / chat ID<input type="text" name="telegram_chat_id" required placeholder="@newslistua or -100..."></label>
+            <label>Priority<input type="number" name="priority" value="50"></label>
+            <label class="check"><input type="checkbox" name="enabled" checked> Enabled</label>
+            <button class="btn" type="submit">Add routing group</button>
+          </form>
+
+          <div class="routing-groups">
+            {% for g in groups %}
+            <form class="routing-card" action="/api/keyword-groups/{{ g.id }}/update" method="post">
+              <div class="routing-card-head">
+                <strong>{{ g.name }}</strong>
+                <span class="status-pill {{ 'on' if g.enabled else 'off' }}">{{ 'enabled' if g.enabled else 'disabled' }}</span>
+              </div>
+              <div class="routing-fields">
+                <label>Name<input type="text" name="name" value="{{ g.name }}" required></label>
+                <label>Telegram destination<input type="text" name="telegram_chat_id" value="{{ g.telegram_chat_id }}" required></label>
+                <label class="wide">Keywords<textarea name="keywords_text" rows="4" required>{{ g.keywords_text }}</textarea></label>
+                <label class="wide">Semantic context<textarea name="semantic_context" rows="3">{{ g.semantic_context or '' }}</textarea></label>
+                <label>Priority<input type="number" name="priority" value="{{ g.priority }}"></label>
+                <label class="check"><input type="checkbox" name="enabled" {% if g.enabled %}checked{% endif %}> Enabled</label>
+              </div>
+              <div class="row-actions">
+                <button class="btn tiny" type="submit">Save group</button>
+                <button class="btn tiny danger" type="submit" formaction="/api/keyword-groups/{{ g.id }}/delete" onclick="return confirm('Delete this routing group?');">Delete</button>
+              </div>
+            </form>
+            {% else %}
+            <div class="empty-state">No routing groups configured yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="ai-settings">
+        <div class="panel-title">AI & Telegram Output</div>
+        <form class="settings-form" action="/api/settings" method="post">
+          <label class="check setting-check"><input type="checkbox" name="telegram_ai_summary" {% if telegram_ai_summary %}checked{% endif %}> Send an AI-generated summary of the actual news content to Telegram. If unchecked, keep the current translated title/summary format.</label>
+          <label>AI Outlook role / instructions
+            <textarea name="analysis_role" rows="7" placeholder="Define how the AI should analyze the collected news...">{{ analysis_role }}</textarea>
+          </label>
+          <div class="ga-setting"><strong>Google Analytics</strong><p class="admin-help">Legacy UA tracking is loaded for compatibility, but Google no longer processes new UA data. To see current visitors in Google Analytics, enter the GA4 Web Stream Measurement ID (starts with G-).</p><label>Legacy UA ID<input value="{{ google_analytics_ua_id }}" readonly></label><label>GA4 Measurement ID<input name="google_analytics_ga4_id" value="{{ google_analytics_ga4_id }}" placeholder="G-XXXXXXXXXX" pattern="G-[A-Za-z0-9]+"></label><div class="small">GA4 status: {% if google_analytics_ga4_id %}Enabled ({{ google_analytics_ga4_id }}){% else %}Waiting for a G- Measurement ID{% endif %}</div></div>
+          <button class="btn" type="submit">Save AI settings</button>
+        </form>
+      </section>
+
+      <div class="admin-grid">
+        <section class="panel">
+          <div class="panel-title">Add Source</div>
+          <form class="source-form" action="/api/sources/form" method="post">
+            <label>Name<input type="text" name="name" required></label>
+            <label>Type
+              <select name="source_type"><option value="rss">rss</option><option value="telegram">telegram</option></select>
+            </label>
+            <label>URL or Channel<input type="text" name="url" required placeholder="RSS URL or Telegram channel username"></label>
+            <label>Language
+              <select name="language"><option value="uk">uk</option><option value="en">en</option><option value="ru">ru</option><option value="fa">fa</option></select>
+            </label>
+            <label>Priority<input type="number" name="priority" value="50"></label>
+            <label>Notes<textarea name="notes" rows="4"></textarea></label>
+            <label class="check"><input type="checkbox" name="enabled" checked> Enabled</label>
+            <button class="btn" type="submit">Add source</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">Current Sources</div>
+          <div class="sources-table-wrap">
+            <table class="sources-table">
+              <thead><tr><th>Name</th><th>Type</th><th>URL / Channel</th><th>Lang</th><th>Priority</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                {% for s in sources %}
+                <tr>
+                  <td>{{ s.name }}</td><td>{{ s.source_type }}</td><td class="small">{{ s.url }}</td><td>{{ s.language }}</td><td>{{ s.priority }}</td>
+                  <td>{{ "enabled" if s.enabled else "disabled" }}</td>
+                  <td class="row-actions">
+                    <form action="/api/sources/{{ s.id }}/toggle" method="post"><button class="btn tiny secondary" type="submit">Toggle</button></form>
+                    <form action="/api/sources/{{ s.id }}/delete" method="post" onsubmit="return confirm('Delete source?');"><button class="btn tiny danger" type="submit">Delete</button></form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" id="live-users">
+        <div class="panel-title">Live Visibility</div>
+        <p class="admin-help">Online = heartbeat seen in the last 75 seconds. Active time counts only while the tab is visible; background time counts while it is hidden. A browser-local device ID is used unless the user names the device.</p>
+        <div class="live-toolbar"><button class="btn secondary" type="button" id="refreshLive">Refresh</button><span id="onlineCount">0 online</span></div>
+        <div class="sources-table-wrap"><table class="sources-table"><thead><tr><th>Computer / ID</th><th>IP</th><th>Status</th><th>Current page</th><th>Active today</th><th>Background</th><th>Clicks</th><th>Last seen</th></tr></thead><tbody id="liveUsersBody"></tbody></table></div>
+        <div class="panel-subtitle">Recent link clicks</div><div class="sources-table-wrap"><table class="sources-table"><thead><tr><th>Time</th><th>Computer</th><th>Text</th><th>Target</th></tr></thead><tbody id="clicksBody"></tbody></table></div>
+      </section>
+      <section class="panel" id="export-news">
+        <div class="panel-title">Export News</div>
+        <form class="export-form" action="/api/admin/export-news" method="get"><label>From<input type="date" name="date_from"></label><label>To<input type="date" name="date_to"></label><button class="btn" type="submit">Export CSV</button></form>
+      </section>
+    </div>
+  </div>
+<script src="/static/admin-live.js?v=4.4"></script>
+<script src="/static/tracker.js?v=4.4"></script>
+</body>
+</html>

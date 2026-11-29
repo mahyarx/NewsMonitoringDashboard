@@ -1,0 +1,37 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Iran Dashboard</title>
+<style>
+body { margin:0; font-family:Arial; background:#f5f5f5;}
+.container { display:flex; height:100vh; }
+.column { flex:1; padding:10px; overflow:hidden;}
+.card { background:white; margin-bottom:10px; padding:10px; border-radius:10px;}
+.title { font-weight:bold; }
+.fa { direction:rtl; color:green;}
+.scroll { overflow:auto; height:100%;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="column">
+    <h2>News</h2>
+    <div class="scroll">
+    {% for n in news %}
+      <div class="card">
+        <div class="title">{{n.title}}</div>
+        <div class="fa">{{n.fa}}</div>
+        <a href="{{n.link}}" target="_blank">link</a>
+      </div>
+    {% endfor %}
+    </div>
+  </div>
+  <div class="column">
+    <h2>Analysis</h2>
+    <div class="card">AI analysis placeholder</div>
+  </div>
+</div>
+</body>
+</html>
