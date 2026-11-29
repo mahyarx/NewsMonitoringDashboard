@@ -69,6 +69,13 @@
       <section class="panel" id="ai-settings">
         <div class="panel-title">AI & Telegram Output</div>
         <form class="settings-form" action="/api/settings" method="post">
+          <label>Translation language (news translation and Telegram posts)
+            <select name="translation_language">
+              {% for code, label in translation_languages.items() %}
+              <option value="{{ code }}" {% if code == translation_language %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
           <label class="check setting-check"><input type="checkbox" name="telegram_ai_summary" {% if telegram_ai_summary %}checked{% endif %}> Send an AI-generated summary of the actual news content to Telegram. If unchecked, keep the current translated title/summary format.</label>
           <label>AI Outlook role / instructions
             <textarea name="analysis_role" rows="7" placeholder="Define how the AI should analyze the collected news...">{{ analysis_role }}</textarea>

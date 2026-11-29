@@ -33,6 +33,8 @@ class Settings(BaseSettings):
 
     relevance_provider: str = "ollama"
     translation_provider: str = "ollama"
+    # Default target language code (fa, en, uk, ru, ar, tr, de, fr, es, zh-CN); can be changed in /admin
+    translation_language: str = "fa"
     llm_provider: str = "ollama"
     enable_analysis: bool = True
     enable_openai_analysis: bool = False

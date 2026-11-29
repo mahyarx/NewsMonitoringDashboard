@@ -170,8 +170,12 @@ def update_settings(
     telegram_ai_summary: str | None = Form(None),
     google_analytics_ga4_id: str = Form(""),
     kyiv_threat_feed_url: str = Form(""),
+    translation_language: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    from app.services.app_settings import TRANSLATION_LANGUAGES
+    if translation_language in TRANSLATION_LANGUAGES:
+        set_setting(db, "translation_language", translation_language)
     set_setting(db, "analysis_role", analysis_role.strip())
     set_setting(db, "telegram_ai_summary", "1" if telegram_ai_summary else "0")
     set_setting(db, "google_analytics_ga4_id", google_analytics_ga4_id.strip())

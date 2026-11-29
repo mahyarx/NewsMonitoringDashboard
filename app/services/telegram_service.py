@@ -89,22 +89,38 @@ def fetch_telegram_channel_sync(channel: str, limit: int = 20) -> list[dict]:
         return []
 
 
-def format_telegram_post(item: dict, ai_summary: str = "") -> str:
+# Post labels per target language: (summary, translation, source, topic)
+_POST_LABELS = {
+    "fa": ("🧠 خلاصه خبر", "🌐 ترجمه فارسی", "منبع", "موضوع"),
+    "en": ("🧠 News summary", "🌐 English translation", "Source", "Topic"),
+    "uk": ("🧠 Короткий зміст", "🌐 Переклад українською", "Джерело", "Тема"),
+    "ru": ("🧠 Краткое содержание", "🌐 Перевод на русский", "Источник", "Тема"),
+    "ar": ("🧠 ملخص الخبر", "🌐 الترجمة العربية", "المصدر", "الموضوع"),
+    "tr": ("🧠 Haber özeti", "🌐 Türkçe çeviri", "Kaynak", "Konu"),
+    "de": ("🧠 Zusammenfassung", "🌐 Deutsche Übersetzung", "Quelle", "Thema"),
+    "fr": ("🧠 Résumé", "🌐 Traduction française", "Source", "Sujet"),
+    "es": ("🧠 Resumen", "🌐 Traducción al español", "Fuente", "Tema"),
+    "zh-CN": ("🧠 新闻摘要", "🌐 中文翻译", "来源", "主题"),
+}
+
+
+def format_telegram_post(item: dict, ai_summary: str = "", language: str = "fa") -> str:
     title = item.get("original_title", "").strip()
     url = item.get("url", "").strip()
-    fa_title = item.get("translated_title", "").strip()
-    fa_summary = item.get("translated_summary", "").strip()
+    tr_title = item.get("translated_title", "").strip()
+    tr_summary = item.get("translated_summary", "").strip()
     source = item.get("source_name", "").strip()
     group = item.get("group_name", "").strip()
+    summary_label, translation_label, source_label, topic_label = _POST_LABELS.get(language, _POST_LABELS["en"])
     if ai_summary:
-        summary_block = f"🧠 خلاصه خبر:\n{ai_summary.strip()}"
+        summary_block = f"{summary_label}:\n{ai_summary.strip()}"
     else:
-        summary_block = f"🇮🇷 ترجمه فارسی:\n{fa_title}\n\n{fa_summary}"
-    group_line = f"موضوع: {group}\n" if group else ""
+        summary_block = f"{translation_label}:\n{tr_title}\n\n{tr_summary}"
+    group_line = f"{topic_label}: {group}\n" if group else ""
     return (
         f"🔹 {title}\n"
         f"{url}\n\n"
-        f"منبع: {source}\n"
+        f"{source_label}: {source}\n"
         f"{group_line}\n"
         f"{summary_block}"
     )

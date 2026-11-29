@@ -7,7 +7,13 @@ from sqlalchemy import desc
 from app.database import get_db
 from app.models import NewsItem, AnalysisSnapshot, Source, KeywordGroup
 from app.services.markets import get_market_snapshot
-from app.services.app_settings import DEFAULT_ANALYSIS_ROLE, get_bool_setting, get_setting
+from app.services.app_settings import (
+    DEFAULT_ANALYSIS_ROLE,
+    TRANSLATION_LANGUAGES,
+    get_bool_setting,
+    get_setting,
+    get_translation_language,
+)
 from app.security import require_admin
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -62,6 +68,8 @@ def admin_page(request: Request, db: Session = Depends(get_db)):
         "groups": groups,
         "analysis_role": get_setting(db, "analysis_role", DEFAULT_ANALYSIS_ROLE),
         "telegram_ai_summary": get_bool_setting(db, "telegram_ai_summary", False),
+        "translation_language": get_translation_language(db),
+        "translation_languages": {code: label for code, (_, label) in TRANSLATION_LANGUAGES.items()},
         "google_analytics_ua_id": "UA-16791232-4",
         "google_analytics_ga4_id": get_setting(db, "google_analytics_ga4_id", ""),
         "kyiv_threat_feed_url": get_setting(db, "kyiv_threat_feed_url", ""),

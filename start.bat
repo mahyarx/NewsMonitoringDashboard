@@ -1,5 +1,5 @@
 @echo off
-cd D:\Gitlab\irEmbDashboard\v2y
+cd /d "%~dp0"
 if not exist .venv (
   py -m venv .venv
 )

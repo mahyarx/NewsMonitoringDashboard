@@ -270,13 +270,22 @@ def local_relevance_check(title: str, summary: str, content: str, groups: list[d
     _relevance_cache[cache_key] = result
     return result
 
-def translate_text(text: str) -> str:
+def _language_name(lang: str) -> str:
+    from app.services.app_settings import TRANSLATION_LANGUAGES, normalize_language
+    return TRANSLATION_LANGUAGES[normalize_language(lang)][0]
+
+
+def translate_text(text: str, target_language: str | None = None) -> str:
     text = _normalize_whitespace(text)
     if not text:
         return ""
 
+    from app.services.app_settings import normalize_language
+    lang = normalize_language(target_language or settings.translation_language)
+    lang_name = _language_name(lang)
+
     text = _truncate(text, settings.max_translation_chars)
-    key = _cache_key(f"translate:{settings.translation_provider}", text)
+    key = _cache_key(f"translate:{settings.translation_provider}:{lang}", text)
     if key in _translation_cache:
         return _translation_cache[key]
 
@@ -285,7 +294,7 @@ def translate_text(text: str) -> str:
     if provider == "ollama":
         result = _ollama_generate(
             text,
-            "Translate to Persian (Farsi). Output ONLY the translation. Use natural Persian.",
+            f"Translate to {lang_name}. Output ONLY the translation. Use natural, fluent {lang_name}.",
         )
         if result:
             _translation_cache[key] = result
@@ -296,7 +305,7 @@ def translate_text(text: str) -> str:
             resp = client.chat.completions.create(
                 model=settings.openai_model,
                 messages=[
-                    {"role": "system", "content": "Translate to Persian (Farsi). Output only the translation in natural Persian. No explanation."},
+                    {"role": "system", "content": f"Translate to {lang_name}. Output only the translation in natural {lang_name}. No explanation."},
                     {"role": "user", "content": text},
                 ],
             )
@@ -309,16 +318,15 @@ def translate_text(text: str) -> str:
 
     if provider in {"google", "openai"} and GoogleTranslator:
         try:
-            result = GoogleTranslator(source="auto", target="fa").translate(text)
+            result = GoogleTranslator(source="auto", target=lang).translate(text)
             if result:
                 _translation_cache[key] = result
                 return result
         except Exception as e:
             log.warning("GoogleTranslator failed: %s", e)
 
-    fallback = "ترجمه در دسترس نیست"
-    _translation_cache[key] = fallback
-    return fallback
+    # Don't cache failures, so the next run can retry once the provider is back.
+    return "ترجمه در دسترس نیست" if lang == "fa" else "Translation unavailable"
 
 
 def enrich_news_item(
@@ -327,6 +335,7 @@ def enrich_news_item(
     content: str,
     language_hint: Optional[str] = None,
     keyword_groups: list[dict] | None = None,
+    target_language: str | None = None,
 ) -> Dict[str, Any]:
     title = _normalize_whitespace(title)
     summary = _normalize_whitespace(summary)
@@ -345,9 +354,9 @@ def enrich_news_item(
     translated_summary = None
 
     if is_relevant or not settings.translate_only_relevant:
-        translated_title = translate_text(title)
+        translated_title = translate_text(title, target_language)
         summary_source = summary or content[: settings.max_summary_chars_for_translation]
-        translated_summary = translate_text(_truncate(summary_source, settings.max_summary_chars_for_translation))
+        translated_summary = translate_text(_truncate(summary_source, settings.max_summary_chars_for_translation), target_language)
 
     sentiment = "neutral"
     lowered = f"{title} {summary} {content}".lower()
@@ -371,21 +380,22 @@ def enrich_news_item(
 
 
 
-def generate_news_summary(title: str, content: str, translated_title: str = "") -> str:
-    """Create a concise Persian Telegram summary from the actual article body."""
+def generate_news_summary(title: str, content: str, translated_title: str = "", target_language: str | None = None) -> str:
+    """Create a concise Telegram summary, in the configured language, from the actual article body."""
     source = _truncate(_normalize_whitespace(content), 5000)
     if not source:
         return ""
+    lang_name = _language_name(target_language or settings.translation_language)
     prompt = f"""
-Write a concise Persian news summary for Telegram in 2-4 sentences.
+Write a concise {lang_name} news summary for Telegram in 2-4 sentences.
 Preserve important names, places, numbers and claims. Do not invent facts or add analysis.
 
 TITLE: {title}
-PERSIAN TITLE (if available): {translated_title}
+TRANSLATED TITLE (if available): {translated_title}
 CONTENT: {source}
 """
     if settings.llm_provider == "ollama":
-        result = _ollama_generate(prompt, "Output only the Persian summary, no heading and no markdown.")
+        result = _ollama_generate(prompt, f"Output only the {lang_name} summary, no heading and no markdown.")
         if result:
             return result[:1800].strip()
     if client:
@@ -393,7 +403,7 @@ CONTENT: {source}
             resp = client.chat.completions.create(
                 model=settings.openai_model,
                 messages=[
-                    {"role": "system", "content": "Write only a concise factual Persian news summary. No markdown."},
+                    {"role": "system", "content": f"Write only a concise factual {lang_name} news summary. No markdown."},
                     {"role": "user", "content": prompt},
                 ],
             )

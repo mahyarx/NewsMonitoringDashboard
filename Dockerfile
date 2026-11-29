@@ -5,5 +5,5 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN mkdir -p /app/data
-EXPOSE 8088
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8088"]
+EXPOSE 8888
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8888"]

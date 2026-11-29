@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import AnalysisSnapshot, KeywordGroup, NewsItem, Source, TelegramPost
-from app.services.app_settings import DEFAULT_ANALYSIS_ROLE, get_bool_setting, get_setting
+from app.services.app_settings import DEFAULT_ANALYSIS_ROLE, get_bool_setting, get_setting, get_translation_language
 from app.services.fetchers import extract_article_text, fetch_rss
 from app.services.openai_service import enrich_news_item, generate_analysis, generate_news_summary
 from app.services.telegram_service import fetch_telegram_channel_sync, format_telegram_post, post_to_channel
@@ -49,6 +49,7 @@ def process_all_sources(db: Session) -> dict:
     groups_by_id = {g.id: g for g in groups}
     classifier_groups = _group_payload(groups)
     telegram_ai_summary = get_bool_setting(db, "telegram_ai_summary", False)
+    target_language = get_translation_language(db)
     created = 0
     posted = 0
 
@@ -83,6 +84,7 @@ def process_all_sources(db: Session) -> dict:
                         original_content,
                         source.language,
                         keyword_groups=classifier_groups,
+                        target_language=target_language,
                     )
                     matched_groups = enrichment.get("matched_groups", [])
 
@@ -118,6 +120,7 @@ def process_all_sources(db: Session) -> dict:
                                 item.original_title,
                                 item.original_content or item.original_summary or "",
                                 item.translated_title or "",
+                                target_language=target_language,
                             )
 
                         for match in matched_groups:
@@ -144,7 +147,7 @@ def process_all_sources(db: Session) -> dict:
                                     "url": item.url,
                                     "source_name": item.source_name,
                                     "group_name": group.name,
-                                }, ai_summary=ai_summary),
+                                }, ai_summary=ai_summary, language=target_language),
                                 chat_id=group.telegram_chat_id,
                             )
                             if ok:
